@@ -44,137 +44,45 @@ SWCHB   =  $0282
 INTIM   =  $0284
 TIM64T  =  $0296
 
-       SEG.U Variables
-       ORG $80 ;RAM
+random = $98
 
-RAM_80 ds 1
-RAM_81 ds 1
-RAM_82 ds 1
-RAM_83 ds 1
-RAM_84 ds 1
-RAM_85 ds 1
-RAM_86 ds 1
-RAM_87 ds 1
-RAM_88 ds 1
-RAM_89 ds 1
-RAM_8A ds 1
-RAM_8B ds 1
-RAM_8C ds 1
-RAM_8D ds 1
-RAM_8E ds 1
-RAM_8F ds 1
-RAM_90 ds 1
-RAM_91 ds 1
-RAM_92 ds 1
-RAM_93 ds 1
-RAM_94 ds 1
-RAM_95 ds 1
-RAM_96 ds 1
-RAM_97 ds 1
-RAM_98 ds 1
-RAM_99 ds 1
-RAM_9A ds 1
-RAM_9B ds 1
-RAM_9C ds 1
-RAM_9D ds 1
-RAM_9E ds 1
-RAM_9F ds 1
-RAM_A0 ds 1
-RAM_A1 ds 1
-RAM_A2 ds 1
-RAM_A3 ds 1
-RAM_A4 ds 1
-RAM_A5 ds 1
-RAM_A6 ds 1
-RAM_A7 ds 1
-RAM_A8 ds 1
-RAM_A9 ds 1
-RAM_AA ds 1
-RAM_AB ds 1
-RAM_AC ds 1
-RAM_AD ds 1
-RAM_AE ds 1
-RAM_AF ds 1
-RAM_B0 ds 1
-RAM_B1 ds 1
-RAM_B2 ds 1
-RAM_B3 ds 1
-RAM_B4 ds 1
-RAM_B5 ds 1
-RAM_B6 ds 1
-RAM_B7 ds 1
-RAM_B8 ds 1
-RAM_B9 ds 1
-RAM_BA ds 1
-RAM_BB ds 1
-RAM_BC ds 1
-RAM_BD ds 1
-RAM_BE ds 1
-RAM_BF ds 1
-RAM_C0 ds 1
-RAM_C1 ds 1
-RAM_C2 ds 1
-RAM_C3 ds 1
-RAM_C4 ds 1
-RAM_C5 ds 1
-RAM_C6 ds 1
-RAM_C7 ds 1
-RAM_C8 ds 1
-RAM_C9 ds 1
-RAM_CA ds 1
-RAM_CB ds 1
-RAM_CC ds 1
-RAM_CD ds 1
-RAM_CE ds 1
-RAM_CF ds 1
-RAM_D0 ds 1
-RAM_D1 ds 1
-RAM_D2 ds 1
-RAM_D3 ds 1
-RAM_D4 ds 1
-RAM_D5 ds 1
-RAM_D6 ds 1
-RAM_D7 ds 1
-RAM_D8 ds 1
-RAM_D9 ds 1
-RAM_DA ds 1
-RAM_DB ds 1
-RAM_DC ds 1
-RAM_DD ds 1
-RAM_DE ds 1
-RAM_DF ds 1
-RAM_E0 ds 1
-RAM_E1 ds 1
-RAM_E2 ds 1
-RAM_E3 ds 1
-RAM_E4 ds 1
-RAM_E5 ds 1
-RAM_E6 ds 1
-RAM_E7 ds 1
-RAM_E8 ds 1
-RAM_E9 ds 1
-RAM_EA ds 1
-RAM_EB ds 1
-RAM_EC ds 1
-RAM_ED ds 1
-RAM_EE ds 1
-RAM_EF ds 1
-RAM_F0 ds 1
-RAM_F1 ds 1
-RAM_F2 ds 1
-RAM_F3 ds 1
-RAM_F4 ds 1
-RAM_F5 ds 1
-RAM_F6 ds 1
-RAM_F7 ds 1
-RAM_F8 ds 1
-RAM_F9 ds 1
-RAM_FA ds 1
-RAM_FB ds 1
-RAM_FC ds 1
-RAM_FD ds 1
-RAM_FE ds 1
-RAM_FF ds 1
+;Points are placed here so they can be counted up in the actual score
+scoreBuffer = $99
+
+;High nybble is for player 2, low nybble is for player 1
+scoreDigit1 = $9C
+scoreDigit2 = $9D
+scoreDigit3 = $9E
+scoreDigit4 = $9F
+scoreDigit5 = $A0
+scoreDigit6 = $A1
+
+currentPlayer = $A2
+
+;Scanlines from bottom of scroll area
+playerY = $AD
+
+playerXVel = $B6
+
+livesRemainingP1 = $C2
+livesRemainingP2 = $C3 ;only referenced through livesRemainingP1,X
+smartBombsRemainingP1 = $C4
+smartBombsRemainingP2 = $C5 ;only referenced through smartBombsRemainingP1,X
+
+scrollingOffset = $C6
+
+;city1 is assigned to PF0, city2 to PF1, and city3 to PF2. Each is 4 bytes for the 4 different levels of city. 
+;For example $D4 is the "ground level" of PF0. $D5 would be the 2nd floor, etc.
+city1 = $D4
+city2 = $D8
+city3 = $DC
+
+gfxPtr1 = $EF
+gfxPtr2 = $F1
+gfxPtr3 = $F3
+gfxPtr4 = $F5
+gfxPtr5 = $F7
+gfxPtr6 = $F9
 
        SEG CODE
        ORG $F000
@@ -189,11 +97,11 @@ LF007: STA    WSYNC,X
        DEX            
        BNE    LF007   
        LDX    #$FF    
-       STX    $98     
+       STX    random     
        STX    $9B     
        JSR    LFD3B   
        JSR    LFD1C   
-       STA    $A2     
+       STA    currentPlayer     
        JSR    LFD17   
 LF01D: JSR    LF08C   
        LDA    $CB     
@@ -252,17 +160,17 @@ LF08C: LDA    #$FF
        STY    VSYNC   
        LDX    #$7F    
        STX    VBLANK  
-       LDY    $A2     
+       LDY    currentPlayer     
        LDA    $00C2,Y 
        STA    $C0     
        LDA    $00C4,Y 
        STA    $C1     
-       LDA    $98     
+       LDA    random     
        ASL            
-       EOR    $98     
+       EOR    random     
        ASL            
        ASL            
-       ROL    $98     
+       ROL    random     
        LDA    $CB     
        BEQ    LF0CD   
        LDA    #$00    
@@ -270,7 +178,7 @@ LF08C: LDA    #$FF
        STA    $BF     
        JSR    LFCAC   
 LF0CD: LDA    SWCHA   
-       LDY    $A2     
+       LDY    currentPlayer     
        AND    LFFDD,Y 
        STA    $B3     
        CPY    #$01    
@@ -315,7 +223,7 @@ LF0F0: JSR    LFC7B
        BNE    LF148   
        LDA    #$FF    
        STA    $CD     
-       STA    $C6     
+       STA    scrollingOffset     
        STA    $AF     
        LDA    $AC     
        SEC            
@@ -346,12 +254,12 @@ LF149: CMP    $AF
        DEC    $C7     
        RTS            
 
-LF158: LDA    $AD     
+LF158: LDA    playerY     
        CMP    #$1E    
        BNE    LF148   
        STA    $8A     
-       LDA    #$05    
-       STA    $99     
+       LDA    #$05 ;500 points    
+       STA    scoreBuffer     
        BNE    LF1C9   
 LF166: INC    $AF     
        LDA    $AF     
@@ -378,7 +286,7 @@ LF188: LDX    $B9
 LF18E: LDY    $CA     
        LDA    $91     
        BNE    LF1C9   
-       LDX    $A2     
+       LDX    currentPlayer     
        LDA    #$31    
        STA    $8A     
        LDA    $CF,X   
@@ -402,8 +310,8 @@ LF1B8: LDA    $BA
        JSR    LFD2F   
        LDA    #$05    
        STA    $9A     
-       LDA    #$02    
-       STA    $99     
+       LDA    #$02 ;200 points    
+       STA    scoreBuffer     
 LF1C9: LDA    #$64    
        STA    $CA     
        STA    $B9     
@@ -426,7 +334,7 @@ LF1D6: JSR    LFC7B
        BNE    LF208   
 LF1F0: INC    $E3     
        LDA    $B0     
-       CMP    $AD     
+       CMP    playerY     
        BCC    LF1FC   
        DEC    $E3     
        DEC    $E3     
@@ -447,7 +355,7 @@ LF208: INC    $E4
        BPL    LF21E   
        INC    $C8     
        INC    $C8     
-LF21E: LDA    $98     
+LF21E: LDA    random     
        BMI    LF226   
        INC    $E2     
        INC    $E2     
@@ -477,7 +385,7 @@ LF240: LDA    LFE97,X
        AND    #$0F    
        BNE    LF261   
        LDA    #$FF    
-       STA    $B5     
+       STA    $B5 ;$FF Indicates that the player is moving?    
        CPX    #$00    
        BEQ    LF25F   
        LDA    #$00    
@@ -487,17 +395,17 @@ LF261: LDA    $CD
        CMP    #$03    
        BNE    LF26F   
        LDA    #$82    
-       CMP    $AD     
+       CMP    playerY     
        BCS    LF26F   
-       STA    $AD     
-LF26F: LDA    $AD     
+       STA    playerY     
+LF26F: LDA    playerY     
        CMP    #$19    
        BNE    LF27B   
        LDA    $A3     
        AND    #$1F    
        BNE    LF2BB   
 LF27B: LDY    #$00    
-       LDX    $A2     
+       LDX    currentPlayer     
        LDA    LFEE6,X 
        AND    SWCHB   
        BEQ    LF288   
@@ -506,15 +414,15 @@ LF288: STY    $94
        LDA    $A3     
        AND    $94     
        BNE    LF297   
-       LDA    $AD     
+       LDA    playerY     
        CLC            
        ADC    $93     
-       STA    $AD     
-LF297: LDA    $AD     
+       STA    playerY     
+LF297: LDA    playerY     
        CMP    #$AA    
        BCC    LF2B5   
        LDA    #$AA    
-       STA    $AD     
+       STA    playerY     
        LDA    #$00    
        STA    $B1     
        STA    $E6     
@@ -522,19 +430,19 @@ LF297: LDA    $AD
        BEQ    LF2B5   
        LDA    #$3B    
        STA    $CB     
-       LDA    $98     
+       LDA    random     
        STA    $C8     
        STA    $AE     
-LF2B5: LDA    $AD     
+LF2B5: LDA    playerY     
        BNE    LF2BB   
-       INC    $AD     
+       INC    playerY     
 LF2BB: LDA    $CD     
        CMP    #$03    
        BNE    LF2E7   
        LDA    $CA     
        CMP    $CE     
        BNE    LF2E7   
-       LDA    $AD     
+       LDA    playerY     
        SEC            
        SBC    #$0F    
        STA    $C7     
@@ -551,7 +459,7 @@ LF2D8: STX    $93
        LSR            
        CLC            
        ADC    #$58    
-       STA    $C6     
+       STA    scrollingOffset     
 LF2E7: RTS            
 
 LF2E8: LDA    $CC     
@@ -611,26 +519,26 @@ LF33C: LDA    $B4
        LDX    #$FF    
 LF350: STX    $95     
        LDA    #$00    
-       CMP    $B6     
+       CMP    playerXVel     
        BEQ    LF362   
        CMP    $CC     
        BEQ    LF370   
        CMP    $B5     
        BEQ    LF362   
-       STA    $94     
+       STA    $94 ;Skip this line if $B5 is 0 -- skip this line if player is not moving?    
 LF362: LDA    $94     
        BEQ    LF370   
-       LDA    $B6     
+       LDA    playerXVel     
        CMP    #$30    
        BEQ    LF38C   
-       INC    $B6     
+       INC    playerXVel ;This is only place where x vel is increased, so this must be related to pushing the joystick
        BNE    LF38C   
-LF370: LDA    $B6     
+LF370: LDA    playerXVel     
        BEQ    LF3C8   
-       DEC    $B6     
-       LDA    $B6     
+       DEC    playerXVel     
+       LDA    playerXVel     
        BNE    LF37C   
-       STA    $B5     
+       STA    $B5 ;Set to 0 whenever x vel is 0? Otherwise seems to be $FF
 LF37C: LDA    $94     
        BNE    LF38C   
        LDX    #$01    
@@ -639,11 +547,11 @@ LF37C: LDA    $94
        BEQ    LF38A   
        LDX    #$FF    
 LF38A: STX    $94     
-LF38C: LDA    $B6     
-       BEQ    LF3C8   
+LF38C: LDA    playerXVel     
+       BEQ    LF3C8 ;Return if player not moving horizontally  
        SED            
        CLC            
-       ADC    #$0D    
+       ADC    #$0D ;?? Adding hex value in decimal mode?   
        LSR            
        LSR            
        LSR            
@@ -660,19 +568,21 @@ LF38C: LDA    $B6
        DEC    $C8     
        LDA    $CD     
        BMI    LF3B1   
-       DEC    $C6     
-LF3B1: LDX    #$03    
-LF3B3: LSR    $DC,X   
-       ROL    $D8,X   
-       ROR    $D4,X   
-       LDA    $D4,X   
+       DEC    scrollingOffset     
+LF3B1: LDX    #$03
+       ;this loop scrolls the city when the player is moving right
+ScrollCityRightLoop: 
+       LSR    city3,X   ;loop start, runs 4 times-- one for each level of city
+       ROL    city2,X   
+       ROR    city1,X   
+       LDA    city1,X   
        AND    #$08    
        BEQ    LF3C5   
-       LDA    $DC,X   
+       LDA    city3,X   
        ORA    #$80    
-       STA    $DC,X   
+       STA    city3,X   
 LF3C5: DEX            
-       BPL    LF3B3   
+       BPL    ScrollCityRightLoop   
 LF3C8: RTS            
 
 LF3C9: INC    $C9     
@@ -680,18 +590,20 @@ LF3C9: INC    $C9
        INC    $C8     
        LDA    $CD     
        BMI    LF3D5   
-       INC    $C6     
-LF3D5: LDX    #$03    
-LF3D7: CLC            
-       ROL    $D4,X   
-       ROR    $D8,X   
-       ROL    $DC,X   
+       INC    scrollingOffset     
+LF3D5: LDX    #$03   
+       ;this loop scrolls the city when the player is moving left
+ScrollCityLeftLoop: 
+       CLC            
+       ROL    city1,X   
+       ROR    city2,X   
+       ROL    city3,X   
        BCC    LF3E6   
-       LDA    $D4,X   
+       LDA    city1,X   
        ORA    #$10    
-       STA    $D4,X   
+       STA    city1,X   
 LF3E6: DEX            
-       BPL    LF3D7   
+       BPL    ScrollCityLeftLoop   
        RTS            
 
 LF3EA: LDA    $91     
@@ -733,7 +645,7 @@ LF429: LDA    $9B
        STX    $8D     
        LDX    #$00    
        STX    $A3     
-       STX    $A2     
+       STX    currentPlayer     
        CMP    #$21    
        BCC    LF443   
        LDA    #$01    
@@ -792,20 +704,20 @@ LF4A2: LDX    #$00
        LDY    #$00    
        STX    AUDV0   
        LDA    $91     
-       BNE    LF503   
+       BNE    SetControlAndFrequencyRegs   
        LDA    $CB     
        CMP    #$97    
        BEQ    LF4F8   
        BCC    LF4C5   
        LDY    #$07    
-LF4B6: LDA    $98     
+LF4B6: LDA    random     
        AND    #$07    
        TAX            
        LDA    $E8,X   
        STA    $00E8,Y 
        DEY            
        BPL    LF4B6   
-       BMI    LF4FA   
+       BMI    SetRandomPitchWhiteNoise   
 LF4C5: LDA    $B4     
        BNE    LF4FC   
        LDA    $CB     
@@ -817,28 +729,31 @@ LF4C5: LDA    $B4
        CMP    #$04    
        BCS    LF4E6   
        LDX    #$05    
-       LDA    $98     
+       LDA    random     
        AND    #$37    
        TAY            
        LDA    #$0E    
        STA    AUDV0   
-       BNE    LF503   
+       BNE    SetControlAndFrequencyRegs   
 LF4E6: LDA    $8A     
        BEQ    LF520   
        DEC    $8A     
        CMP    #$20    
-       BCS    LF4FA   
+       BCS    SetRandomPitchWhiteNoise   
        CMP    #$1F    
        BNE    LF517   
        STX    $8A     
-       BEQ    LF503   
+       BEQ    SetControlAndFrequencyRegs   
 LF4F8: STX    $CB     
-LF4FA: LDA    $98     
+SetRandomPitchWhiteNoise: 
+       LDA    random     
 LF4FC: AND    #$3F    
        TAY            
 LF4FF: LDX    #$08    
-LF501: STX    AUDV0   
-LF503: STX    AUDC0   
+SetVolumeControlAndFrequencyRegs: 
+       STX    AUDV0   
+SetControlAndFrequencyRegs: 
+       STX    AUDC0   
        STY    AUDF0   
        RTS            
 
@@ -849,19 +764,19 @@ LF508: LDA    $A3
        LDA    #$0A    
        STA    AUDV0   
        LDA    $D1     
-       BEQ    LF503   
+       BEQ    SetControlAndFrequencyRegs   
 LF517: LDA    $A3     
        AND    #$22    
        TAY            
        LDX    #$0E    
-       BNE    LF501   
-LF520: LDA    $AD     
+       BNE    SetVolumeControlAndFrequencyRegs   
+LF520: LDA    playerY     
        CMP    #$AA    
        BNE    LF52A   
        LDA    $CB     
-       BNE    LF4FA   
+       BNE    SetRandomPitchWhiteNoise   
 LF52A: LDA    $E5     
-       BNE    LF4FA   
+       BNE    SetRandomPitchWhiteNoise   
        LDA    $CB     
        BNE    LF540   
        LDA    $B3     
@@ -879,52 +794,52 @@ LF540: LDA    $E6
        BNE    LF4FF   
 LF549: LDA    $B2     
        CMP    #$38    
-       BEQ    LF4FA   
-       BNE    LF503   
+       BEQ    SetRandomPitchWhiteNoise   
+       BNE    SetControlAndFrequencyRegs   
 LF551: LDA    $C0     
        BEQ    LF55D   
        LDA    $8D     
        BEQ    LF55D   
        LDA    $91     
        BNE    LF5C8   
-LF55D: LDY    $A2     
+LF55D: LDY    currentPlayer     
        LDA    $9A     
        BEQ    LF582   
        TAX            
-LF564: LDA    $9D     
+LF564: LDA    scoreDigit2     
        CLC            
        ADC    LFFDB,Y 
-       STA    $9D     
+       STA    scoreDigit2     
        DEX            
        BNE    LF564   
        STX    $9A     
        AND    LFFD9,Y 
        CMP    LFFD5,Y 
        BNE    LF582   
-       INC    $99     
-       LDA    $9D     
+       INC    scoreBuffer     
+       LDA    scoreDigit2     
        AND    LFFDD,Y 
-       STA    $9D     
-LF582: LDA    $99     
-       BEQ    LF5FE   
-       DEC    $99     
+       STA    scoreDigit2     
+LF582: LDA    scoreBuffer     
+       BEQ    LF5FE ;No points to add? 
+       DEC    scoreBuffer ;Only instance of decreasing this, actual score variables must be around here    
        LDX    #$02    
-LF58A: LDA    $9C,X   
+LF58A: LDA    scoreDigit1,X   
        CLC            
        ADC    LFFDB,Y 
-       STA    $9C,X   
+       STA    scoreDigit1,X   
        AND    LFFD9,Y 
        CMP    LFFD7,Y 
        BNE    LF5A1   
-       LDA    $9C,X   
+       LDA    scoreDigit1,X   
        AND    LFFDF,Y 
-       STA    $9C,X   
+       STA    scoreDigit1,X   
 LF5A1: AND    LFFD9,Y 
        CMP    LFFD5,Y 
        BNE    LF5FE   
-       LDA    $9C,X   
+       LDA    scoreDigit1,X   
        AND    LFFDD,Y 
-       STA    $9C,X   
+       STA    scoreDigit1,X   
        INX            
        CPX    #$04    
        BNE    LF5B8   
@@ -932,19 +847,19 @@ LF5A1: AND    LFFD9,Y
 LF5B8: CPX    #$06    
        BNE    LF58A   
        DEX            
-LF5BD: LDA    $9C,X   
+LF5BD: LDA    scoreDigit1,X   
        AND    LFFE1,Y 
-       STA    $9C,X   
+       STA    scoreDigit1,X   
        DEX            
        BPL    LF5BD   
        RTS            
 
 LF5C8: LDX    #$0A    
-       STX    $9D     
-       STX    $9C     
+       STX    scoreDigit2     
+       STX    scoreDigit1     
        LDY    #$04    
 LF5D0: INX            
-       STX    $9C,Y   
+       STX    scoreDigit1,Y   
        DEY            
        BPL    LF5D0   
        LDA    $9B     
@@ -952,15 +867,15 @@ LF5D0: INX
        LDA    $C0     
        BEQ    LF5FE   
        JSR    LFE09   
-       STA    $9D     
+       STA    scoreDigit2     
        LDA    $9B     
        LDX    #$01    
        CMP    #$11    
        BCC    LF5EC   
        INX            
-LF5EC: STX    $9C     
+LF5EC: STX    scoreDigit1     
        AND    #$0F    
-       STA    $A0     
+       STA    scoreDigit5     
        LDA    $9B     
        AND    #$F0    
        BEQ    LF5FE   
@@ -968,7 +883,7 @@ LF5EC: STX    $9C
        LSR            
        LSR            
        LSR            
-       STA    $A1     
+       STA    scoreDigit6     
 LF5FE: RTS            
 
 LF5FF: LDA    $A5     
@@ -1001,7 +916,7 @@ LF628: LDA    $D1
        LDA    #$64    
        STA    $B0     
        LDA    #$5D    
-       STA    $AD     
+       STA    playerY     
        LDX    #$46    
        LDA    $A3     
        AND    #$01    
@@ -1085,15 +1000,17 @@ LF6B9: DEY
 
 LF6C7: LDY    #$00    
        LDX    #$00    
-LF6CB: LDA    $9C,X   
+SetScoreGraphicsPointersLoop:
+       LDA    scoreDigit1,X   
        STX    $93     
-       LDX    $A2     
-       BEQ    LF6D7   
+       LDX    currentPlayer     
+       BEQ    LoadPlayer1Score
+       LSR    ;Player 2's score is stored in the high nybbles of the score variables
        LSR            
        LSR            
        LSR            
-       LSR            
-LF6D7: AND    #$0F    
+LoadPlayer1Score: 
+       AND    #$0F    
        LDX    $93     
        STA    $94     
        ASL            
@@ -1103,16 +1020,17 @@ LF6D7: AND    #$0F
        SBC    $94     
        CLC            
        ADC    #$5F    
-       STA    $00EF,Y 
-       LDA    #$FF    
-       STA    $00F0,Y 
+       STA    gfxPtr1,Y ;Seems like this might only be used for rendering score
+       LDA    #$FF ;All numbers on $FF page   
+       STA    gfxPtr1+1,Y 
        INY            
        INY            
        INX            
        CPX    #$06    
-       BNE    LF6CB   
-LF6F5: LDA    INTIM   
-       BNE    LF6F5   
+       BNE    SetScoreGraphicsPointersLoop   
+WaitForEndOfVblank:
+       LDA    INTIM   
+       BNE    WaitForEndOfVblank   
        STA    WSYNC   
        STA    VBLANK  
        INC    $A3     
@@ -1129,9 +1047,10 @@ LF6F5: LDA    INTIM
        LDA    #$01    
        STA    PF1     
        LDY    #$0B    
-LF719: LDX    #$00    
+DrawRadar: 
+       LDX    #$00    
        STA    WSYNC   
-       LDA    LFEA9,Y 
+       LDA    ScreenWidthIndicatorGraphics,Y 
        STA    PF2     
        CPY    $AA     
        BNE    LF727   
@@ -1144,7 +1063,7 @@ LF727: STX    ENABL
        DEX            
 LF732: STX    ENAM1   
        DEY            
-       BPL    LF719   
+       BPL    DrawRadar   
        STA    WSYNC   
        INY            
        STY    ENAM0   
@@ -1154,7 +1073,7 @@ LF732: STX    ENAM1
        STY    PF1     
        STY    PF2     
        LDY    #$0F    
-       LDX    $A2     
+       LDX    currentPlayer     
        LDA    $CF,X   
        LDX    $E9     
        CMP    #$FF    
@@ -1182,7 +1101,7 @@ LF771: LDA    #$00
        LDA    LFF26,X 
        BEQ    LF780   
        DEC    $B2     
-LF780: CPY    $AD     
+LF780: CPY    playerY     
        LDX    $B1     
        STA    WSYNC   
        STA    GRP1    
@@ -1211,11 +1130,11 @@ LF7AE: TYA
        LSR            
        STA    WSYNC   
        TAX            
-       LDA    $D4,X   
+       LDA    city1,X   
        STA    PF0     
-       LDA    $D8,X   
+       LDA    city2,X   
        STA    PF1     
-       LDA    $DC,X   
+       LDA    city3,X   
        STA    PF2     
        STX    $93     
        LDX    #$01    
@@ -1271,18 +1190,18 @@ LF805: DEY
        STX    COLUP0  
        STX    COLUP1  
 LF825: LDY    $93     
-       LDA    ($F9),Y 
+       LDA    (gfxPtr6),Y 
        STA    GRP0    
        STA    WSYNC   
-       LDA    ($F7),Y 
+       LDA    (gfxPtr5),Y 
        STA    GRP1    
-       LDA    ($F5),Y 
+       LDA    (gfxPtr4),Y 
        STA    GRP0    
-       LDA    ($F3),Y 
+       LDA    (gfxPtr3),Y 
        STA    $94     
-       LDA    ($F1),Y 
+       LDA    (gfxPtr2),Y 
        TAX            
-       LDA    ($EF),Y 
+       LDA    (gfxPtr1),Y 
        TAY            
        LDA    $94     
        STA    GRP1    
@@ -1356,7 +1275,7 @@ LF8C2: LDA    $00E8,Y
        BEQ    LF8D6   
        CPX    $B9     
        BNE    LF8D6   
-       LDA    $C6     
+       LDA    scrollingOffset     
        JMP    LF8D9   
 LF8D6: JSR    LFCB5   
 LF8D9: LSR            
@@ -1378,7 +1297,7 @@ LF8F0: LSR
        CLC            
        ADC    #$02    
        STA    $AC     
-       LDY    $A2     
+       LDY    currentPlayer     
        LDA    #$FF    
        STA    $AA     
        CMP    $00CF,Y 
@@ -1416,7 +1335,7 @@ LF910: TAX
        LSR            
        LSR            
        STA    $AA     
-       LDA    $C6     
+       LDA    scrollingOffset     
        LSR            
        LSR            
        CLC            
@@ -1427,7 +1346,7 @@ LF949: LDA    $A3
        BNE    LF968   
        LDA    #$FF    
        STA    $CE     
-       LDA    $AD     
+       LDA    playerY     
        LSR            
        LSR            
        LSR            
@@ -1446,7 +1365,7 @@ LF968: RTS
 
 LF969: LDA    #$00    
        STA    $A4     
-       LDY    $A2     
+       LDY    currentPlayer     
        LDA    $00CF,Y 
        CMP    #$FF    
        BEQ    LF9A1   
@@ -1459,8 +1378,8 @@ LF969: LDA    #$00
        BNE    LF98D   
        LDY    $CD     
        BPL    LF98B   
-       STA    $C6     
-LF98B: LDA    $C6     
+       STA    scrollingOffset     
+LF98B: LDA    scrollingOffset     
 LF98D: CMP    #$59    
        BCC    LF9A1   
        CMP    #$A8    
@@ -1494,7 +1413,7 @@ LF9B2: INC    $B7
        JSR    LFCB5   
        CPX    $B9     
        BNE    LF9CB   
-       LDA    $C6     
+       LDA    scrollingOffset     
 LF9CB: CMP    #$59    
        BCC    LF9D3   
        CMP    #$A5    
@@ -1515,7 +1434,7 @@ LF9E9: STA    $B0
        JSR    LFCB5   
        CPX    $B9     
        BNE    LF9F4   
-       LDA    $C6     
+       LDA    scrollingOffset     
 LF9F4: SEC            
        SBC    #$58    
        ASL            
@@ -1538,7 +1457,7 @@ LF9FB: JSR    LFDEE
        LDA    #$25    
        CMP    $D2     
        BNE    LFA24   
-       CMP    $AD     
+       CMP    playerY     
        BCC    LFA24   
        LDA    #$AE    
        STA    $B2     
@@ -1584,7 +1503,7 @@ LFA4F: LDA    $91
        BNE    LFA7C   
        INC    $CD     
        LDX    #$05    
-       STX    $99     
+       STX    scoreBuffer     
        JSR    LFD2F   
        LDA    #$00    
 LFA7C: STA    $93     
@@ -1594,7 +1513,7 @@ LFA7E: LDA    CXPPMM
 LFA84: LDA    $93     
        BEQ    LFA90   
        LDA    #$00    
-       STA    $B6     
+       STA    playerXVel     
        LDA    #$1E    
        STA    $B4     
 LFA90: LDY    $B4     
@@ -1614,7 +1533,7 @@ LFA9C: JSR    LFD34
        LDA    #$32    
        STA    $CB     
        JSR    LFCAC   
-       LDX    $A2     
+       LDX    currentPlayer     
        DEC    $C2,X   
        BNE    LFABF   
        JSR    LFCEB   
@@ -1628,9 +1547,10 @@ LFABF: LDA    $C2
        LDA    $A3     
        AND    #$1F    
        BNE    LFAD9   
-       LDA    $A2     
+       ;Switch the current player
+       LDA    currentPlayer     
        EOR    #$01    
-       STA    $A2     
+       STA    currentPlayer     
 LFAD9: JSR    LFD17   
 LFADC: RTS            
 
@@ -1644,11 +1564,11 @@ LFADD: LDX    $96
        BMI    LFB02   
 LFAED: LDA    $E5     
        BEQ    LFB36   
-       LDA    $99     
+       LDA    scoreBuffer     
        BNE    LFB36   
        LDX    $B7     
        BPL    LFB02   
-       LDX    $A2     
+       LDX    currentPlayer     
        DEC    $C4,X   
        LDA    #$00    
        STA    $E5     
@@ -1660,7 +1580,7 @@ LFB02: JSR    LFCA0
        LDA    LFEFA,Y 
        STA    $9A     
        LDA    LFF00,Y 
-       STA    $99     
+       STA    scoreBuffer     
        LDA    $80,X   
        ORA    #$10    
        STA    $80,X   
@@ -1684,7 +1604,7 @@ LFB36: RTS
 
 LFB37: LDA    $B4     
        BNE    LFB8F   
-       LDX    $A2     
+       LDX    currentPlayer     
        LDA    INPT4,X 
        BPL    LFB4A   
        LDA    #$00    
@@ -1698,7 +1618,7 @@ LFB4A: LDA    $88
        JSR    LFD1C   
        DEC    $88     
        LDA    #$14    
-       CMP    $AD     
+       CMP    playerY     
        BCS    LFB83   
        LDA    $A5     
        SEC            
@@ -1749,7 +1669,7 @@ LFB90: LDX    #$A0
        LDX    #$01    
        LDA    $B0     
        STA    $BC     
-       CMP    $AD     
+       CMP    playerY     
        BCC    LFBB6   
        LDX    #$FF    
 LFBB6: STX    $BE     
@@ -1808,10 +1728,10 @@ LFC0E: LDA    $80,X
        TAY            
        CLC            
        ADC    $9A     
-       ADC    $99     
+       ADC    scoreBuffer     
        ADC    $B4     
        BNE    LFC42   
-       LDX    $A2     
+       LDX    currentPlayer     
        LDA    $CF,X   
        LDX    #$07    
 LFC27: ROR            
@@ -1819,28 +1739,28 @@ LFC27: ROR
        INY            
 LFC2B: DEX            
        BPL    LFC27   
-       STY    $99     
+       STY    scoreBuffer     
        LDA    #$96    
        STA    $CB     
        STA    $D1     
        STA    $B9     
        LDA    $E5     
        BEQ    LFC42   
-       LDX    $A2     
+       LDX    currentPlayer     
        DEC    $C4,X   
        INC    $E5     
 LFC42: RTS            
 
 LFC43: LDA    $D3     
        BEQ    LFC7A   
-       LDA    $98     
+       LDA    random     
        AND    #$07    
        TAX            
        CPX    $B9     
        BEQ    LFC7A   
        LDA    $80,X   
        BPL    LFC7A   
-       LDY    $A2     
+       LDY    currentPlayer     
        LDA    $00CF,Y 
        CMP    #$FF    
        BNE    LFC61   
@@ -1928,12 +1848,12 @@ LFCE3: LDA    $D1
 LFCEB: LDA    $9B     
        CMP    #$11    
        BCC    LFD09   
-       LDA    $A2     
+       LDA    currentPlayer     
        EOR    #$01    
        TAX            
        LDA    $C2,X   
        BEQ    LFD09   
-       STX    $A2     
+       STX    currentPlayer     
        CPX    #$01    
        BNE    LFD09   
        SED            
@@ -1960,7 +1880,7 @@ LFD1C: LDA    #$78
        RTS            
 
 LFD25: STX    $93     
-       LDX    $A2     
+       LDX    currentPlayer     
        INC    $C4,X   
        INC    $C2,X   
        LDX    $93     
@@ -1974,12 +1894,12 @@ LFD34: LDX    $BB
        RTS            
 
 LFD3B: LDA    #$00    
-       STA    $A2     
+       STA    currentPlayer     
        STA    $D1     
        STA    $CD     
        STA    $A4     
        STA    $9A     
-       STA    $99     
+       STA    scoreBuffer     
        STA    $B4     
        STA    REFP0   
        LDA    #$96    
@@ -1990,21 +1910,22 @@ LFD3B: LDA    #$00
        LDA    LFEE8,X 
        STA    $D2     
        LDX    #$03    
-LFD61: LDA    LFFE3,X 
-       STA    $D4,X   
-       LDA    LFFE7,X 
-       STA    $D8,X   
-       LDA    LFFEB,X 
-       STA    $DC,X   
+LoadCityGraphicsLoop: 
+       LDA    City1DefaultGraphics,X  ;Load starting values for city graphics
+       STA    city1,X   
+       LDA    City2DefaultGraphics,X 
+       STA    city2,X   
+       LDA    City3DefaultGraphics,X 
+       STA    city3,X   
        DEX            
-       BPL    LFD61   
-LFD73: LDA    $98     
+       BPL    LoadCityGraphicsLoop   
+LFD73: LDA    random     
        STA    $C9     
        STA    $E3     
        STA    $E4     
        STA    $AE     
        LDA    #$00    
-       STA    $B6     
+       STA    playerXVel     
        STA    $BD     
        STA    $BF     
        STA    $CD     
@@ -2029,7 +1950,7 @@ LFD9C: SED
        LDX    #$07    
 LFDAB: LDA    LFF18,X 
        STA    $80,X   
-       LDY    $A2     
+       LDY    currentPlayer     
        LDA    $00CF,Y 
        CMP    #$FF    
        BNE    LFDBD   
@@ -2039,7 +1960,7 @@ LFDBD: DEX
        BPL    LFDAB   
        JSR    LFDEE   
 LFDC3: LDA    #$32    
-       STA    $AD     
+       STA    playerY     
        LDA    #$1E    
        STA    $A5     
        JSR    LFCAC   
@@ -2078,13 +1999,13 @@ LFDEE: LDA    #$10
 LFE08: RTS            
 
 LFE09: LDA    #$00    
-       STA    $9C     
-       STA    $9D     
+       STA    scoreDigit1     
+       STA    scoreDigit2     
        LDA    #$AA    
-       STA    $9E     
-       STA    $9F     
-       STA    $A0     
-       STA    $A1     
+       STA    scoreDigit3     
+       STA    scoreDigit4     
+       STA    scoreDigit5     
+       STA    scoreDigit6     
        RTS            
 
 LFE1A: .byte $F0,$00,$00,$00,$00,$00,$00,$38,$7F,$7C,$70,$20,$00,$00,$00,$00
@@ -2099,7 +2020,7 @@ LFE89: .byte $00,$50,$40,$30,$20
 LFE8E: .byte $F0,$E0,$D0,$70,$B0,$60,$50,$90,$A0
 LFE97: .byte $00,$01,$FF,$00,$00,$01,$FF,$FF,$01
 LFEA0: .byte $00,$00,$00,$01,$FF,$01,$01,$FF,$FF
-LFEA9: .byte $C0,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$C0
+ScreenWidthIndicatorGraphics: .byte $C0,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$C0
 LFEB5: .byte $FF,$07,$03,$01,$01
 LFEBA: .byte $3F,$46,$4D,$54,$5B,$62,$69,$70,$77,$7E
 LFEC4: .byte $0F,$07,$03,$07,$07,$03,$07,$07,$03
@@ -2135,8 +2056,17 @@ LFFDB: .byte $01,$10
 LFFDD: .byte $F0,$0F
 LFFDF: .byte $F1,$1F
 LFFE1: .byte $FA,$AF
-LFFE3: .byte $E0,$60,$40,$40
-LFFE7: .byte $7B,$79,$59,$10
-LFFEB: .byte $CE,$C6,$C6,$C0
-LFFEF: .byte $00,$88,$8F,$FF,$1D,$1A,$37,$00,$00,$00,$00,$00,$00,$00,$F0,$00
+City1DefaultGraphics: .byte $E0,$60,$40,$40
+City2DefaultGraphics: .byte $7B,$79,$59,$10
+City3DefaultGraphics: .byte $CE,$C6,$C6,$C0
+LFFEF: .byte $00,$88,$8F,$FF,$1D,$1A,$37,$00,$00,$00,$00
+
+;Vectors
+       .byte $00
+       .byte $00
+
+       .byte $00
+       .byte $F0
+
+       .byte $00
        .byte $F0
