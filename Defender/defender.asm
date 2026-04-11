@@ -59,6 +59,9 @@ scoreDigit6 = $A1
 
 currentPlayer = $A2
 
+playerScreenX = $A5
+enemyScreenX = $A6
+
 ;Scanlines from bottom of scroll area
 playerY = $AD
 
@@ -339,8 +342,8 @@ LF1F0: INC    $E3
        DEC    $E3     
        DEC    $E3     
 LF1FC: INC    $E0,X   
-       LDA    $A5     
-       CMP    $A6     
+       LDA    playerScreenX     
+       CMP    enemyScreenX     
        BCS    LF208   
        DEC    $E0,X   
        DEC    $E0,X   
@@ -452,7 +455,7 @@ LF2BB: LDA    $CD
        BEQ    LF2D8   
        LDX    #$01    
 LF2D8: STX    $93     
-       LDA    $A5     
+       LDA    playerScreenX     
        CLC            
        ADC    $93     
        STA    $A4     
@@ -480,13 +483,13 @@ LF2FC: LDA    $8B
        STX    REFP0   
        LDA    $B4     
        BNE    LF33B   
-       LDA    $A5     
+       LDA    playerScreenX     
        CMP    #$1F    
        BCC    LF33B   
        LDA    $A3     
        AND    #$01    
        BNE    LF31A   
-       DEC    $A5     
+       DEC    playerScreenX     
 LF31A: LDA    #$01    
        STA    $89     
        STA    $94     
@@ -496,13 +499,13 @@ LF321: LDY    #$FF
        STY    REFP0   
        LDA    $B4     
        BNE    LF33B   
-       LDA    $A5     
+       LDA    playerScreenX     
        CMP    #$82    
        BCS    LF33B   
        LDA    $A3     
        AND    #$01    
        BNE    LF337   
-       INC    $A5     
+       INC    playerScreenX     
 LF337: STY    $89     
        STY    $94     
 LF33B: RTS            
@@ -571,18 +574,19 @@ LF38C: LDA    playerXVel
        DEC    scrollingOffset     
 LF3B1: LDX    #$03
        ;this loop scrolls the city when the player is moving right
-ScrollCityRightLoop: 
+ScrollCityLeftLoop: 
        LSR    city3,X   ;loop start, runs 4 times-- one for each level of city
        ROL    city2,X   
        ROR    city1,X   
        LDA    city1,X   
        AND    #$08    
-       BEQ    LF3C5   
+       BEQ    DontNeedToRotateBit1   
        LDA    city3,X   
-       ORA    #$80    
+       ORA    #$80 ;Otherwise the city would vanish when scrolling  
        STA    city3,X   
-LF3C5: DEX            
-       BPL    ScrollCityRightLoop   
+DontNeedToRotateBit1: 
+       DEX            
+       BPL    ScrollCityLeftLoop   
 LF3C8: RTS            
 
 LF3C9: INC    $C9     
@@ -593,17 +597,18 @@ LF3C9: INC    $C9
        INC    scrollingOffset     
 LF3D5: LDX    #$03   
        ;this loop scrolls the city when the player is moving left
-ScrollCityLeftLoop: 
+ScrollCityRightLoop: 
        CLC            
        ROL    city1,X   
        ROR    city2,X   
        ROL    city3,X   
-       BCC    LF3E6   
+       BCC    DontNeedToRotateBit2   
        LDA    city1,X   
-       ORA    #$10    
+       ORA    #$10 ;Otherwise the city would vanish when scrolling   
        STA    city1,X   
-LF3E6: DEX            
-       BPL    ScrollCityLeftLoop   
+DontNeedToRotateBit2: 
+       DEX            
+       BPL    ScrollCityRightLoop   
        RTS            
 
 LF3EA: LDA    $91     
@@ -886,21 +891,21 @@ LF5EC: STX    scoreDigit1
        STA    scoreDigit6     
 LF5FE: RTS            
 
-LF5FF: LDA    $A5     
+LF5FF: LDA    playerScreenX     
        STA    $95     
        LDA    $B1     
        CMP    #$60    
        BNE    LF610   
-       LDA    $A5     
+       LDA    playerScreenX     
        SEC            
        SBC    $8B     
-       STA    $A5     
+       STA    playerScreenX     
 LF610: LDA    $A3     
        AND    #$1F    
        BEQ    LF627   
        LDA    $E6     
        BEQ    LF627   
-       STA    $A5     
+       STA    playerScreenX     
        JSR    LFD34   
        LDA    #$6B    
        STA    $B1     
@@ -922,8 +927,8 @@ LF628: LDA    $D1
        AND    #$01    
        BNE    LF644   
        LDX    #$4E    
-LF644: STX    $A5     
-       STX    $A6     
+LF644: STX    playerScreenX     
+       STX    enemyScreenX     
        LDA    $EC     
        STA    $8E     
        LDA    $E8     
@@ -963,12 +968,12 @@ LF676: LDX    #$04
        LDY    $AF     
 LF688: STY    $AB     
 LF68A: LDY    #$00    
-       LDA    $A5,X   
-       CMP    #$52    
+       LDA    playerScreenX,X ;enemyScreenX = playerScreenX + 1
+       CMP    #$52 ;Approximately the middle of the screen   
        BCC    LF696   
        SBC    #$4B    
        LDY    #$05    
-LF696: CPX    #$02    
+LF696: CPX    #$02 ;Apparently sets or clears carry correctly for this addition
        ADC    #$02    
 LF69A: INY            
        SBC    #$0F    
@@ -983,7 +988,7 @@ LF69A: INY
        STA    HMP0,X  
 LF6AB: DEY            
        BPL    LF6AB   
-       STA    RESP0,X 
+       STA    RESP0,X ;Place player and enemy
        DEX            
        BPL    LF68A   
        STA    WSYNC   
@@ -995,7 +1000,7 @@ LF6B9: DEY
        STA    WSYNC   
        STA    HMOVE   
        LDA    $95     
-       STA    $A5     
+       STA    playerScreenX     
        RTS            
 
 LF6C7: LDY    #$00    
@@ -1352,7 +1357,7 @@ LF949: LDA    $A3
        LSR            
        LSR            
        STA    $AA     
-       LDA    $A5     
+       LDA    playerScreenX     
        LSR            
        CLC            
        ADC    #$58    
@@ -1395,7 +1400,7 @@ LF9A1: RTS
 
 LF9A2: LDY    #$07    
        STY    $94     
-       LDA    $A6     
+       LDA    enemyScreenX     
        STA    $95     
        LDA    $B7     
        STA    $96     
@@ -1423,7 +1428,7 @@ LF9D3: DEC    $94
        LDA    #$FF    
        STA    $B7     
        LDA    #$00    
-       STA    $A6     
+       STA    enemyScreenX     
        RTS            
 
 LF9E0: JSR    LFCCA   
@@ -1438,7 +1443,7 @@ LF9E9: STA    $B0
 LF9F4: SEC            
        SBC    #$58    
        ASL            
-       STA    $A6     
+       STA    enemyScreenX     
        RTS            
 
 LF9FB: JSR    LFDEE   
@@ -1620,7 +1625,7 @@ LFB4A: LDA    $88
        LDA    #$14    
        CMP    playerY     
        BCS    LFB83   
-       LDA    $A5     
+       LDA    playerScreenX
        SEC            
        SBC    #$02    
        STA    $E6     
@@ -1676,9 +1681,9 @@ LFBB6: STX    $BE
        LDA    $8A     
        BNE    LFBBE   
        INC    $8A     
-LFBBE: LDA    $A6     
+LFBBE: LDA    enemyScreenX     
        STA    $BD     
-       CMP    $A5     
+       CMP    playerScreenX     
        BCC    LFBC8   
        LDX    #$FE    
 LFBC8: STX    $BF     
@@ -1962,7 +1967,7 @@ LFDBD: DEX
 LFDC3: LDA    #$32    
        STA    playerY     
        LDA    #$1E    
-       STA    $A5     
+       STA    playerScreenX     
        JSR    LFCAC   
        STA    $C8     
        STA    $AB     
