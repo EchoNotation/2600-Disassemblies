@@ -44,10 +44,21 @@ SWCHB   =  $0282
 INTIM   =  $0284
 TIM64T  =  $0296
 
+enemy0 = $80
+enemy1 = $81
+enemy2 = $82
+enemy3 = $83
+enemy4 = $84
+enemy5 = $85
+enemy6 = $86
+enemy7 = $87
+
 random = $98
 
 ;Points are placed here so they can be counted up in the actual score
 scoreBuffer = $99
+
+selectedVariation = $9B
 
 ;High nybble is for player 2, low nybble is for player 1
 scoreDigit1 = $9C
@@ -68,11 +79,17 @@ playerY = $AD
 playerXVel = $B6
 
 livesRemainingP1 = $C2
-livesRemainingP2 = $C3 ;only referenced through livesRemainingP1,X
+livesRemainingP2 = $C3
 smartBombsRemainingP1 = $C4
 smartBombsRemainingP2 = $C5 ;only referenced through smartBombsRemainingP1,X
 
 scrollingOffset = $C6
+
+unknownTimer = $CE
+humanoidTrackerP1 = $CF
+humanoidTrackerP2 = $D0
+
+currentWave = $D2
 
 ;city1 is assigned to PF0, city2 to PF1, and city3 to PF2. Each is 4 bytes for the 4 different levels of city. 
 ;For example $D4 is the "ground level" of PF0. $D5 would be the 2nd floor, etc.
@@ -98,10 +115,11 @@ START:
        LDA    #$00    
 LF007: STA    WSYNC,X 
        DEX            
-       BNE    LF007   
-       LDX    #$FF    
+       BNE    LF007
+       ;Seed the random number generator   
+       LDX    #$FF   
        STX    random     
-       STX    $9B     
+       STX    selectedVariation     
        JSR    LFD3B   
        JSR    LFD1C   
        STA    currentPlayer     
@@ -150,7 +168,7 @@ LF084: LDA    INTIM
        JMP    LF01D   
 LF08C: LDA    #$FF    
        STA    WSYNC   
-       STA    VSYNC   
+       STA    VSYNC ;Start of frame
        STA    VBLANK  
        STA    WSYNC   
        STA    WSYNC   
@@ -164,7 +182,7 @@ LF08C: LDA    #$FF
        LDX    #$7F    
        STX    VBLANK  
        LDY    currentPlayer     
-       LDA    $00C2,Y 
+       LDA    livesRemainingP1,Y 
        STA    $C0     
        LDA    $00C4,Y 
        STA    $C1     
@@ -210,16 +228,16 @@ LF0F0: JSR    LFC7B
        CMP    #$03    
        BEQ    LF158   
        LDX    $BB     
-       LDA    $80,X   
+       LDA    enemy0,X   
        AND    #$F0    
        BNE    LF148   
-       LDA    $80,X   
+       LDA    enemy0,X   
        AND    #$0F    
        CMP    #$04    
        BNE    LF148   
        LDA    $AA     
        BMI    LF148   
-       LDA    $CE     
+       LDA    unknownTimer     
        BMI    LF148   
        LDA    $A8     
        CMP    $A9     
@@ -236,7 +254,7 @@ LF0F0: JSR    LFC7B
        ASL            
        ASL            
        STA    $C7     
-       LDA    $CE     
+       LDA    unknownTimer     
        STA    $CA     
        STX    $B9     
 LF13A: LDA    $A3     
@@ -261,7 +279,7 @@ LF158: LDA    playerY
        CMP    #$1E    
        BNE    LF148   
        STA    $8A     
-       LDA    #$05 ;500 points    
+       LDA    #$05 ;500 points-- saving recovered human?   
        STA    scoreBuffer     
        BNE    LF1C9   
 LF166: INC    $AF     
@@ -285,25 +303,25 @@ LF16E: LDA    $C7
 
 LF188: LDX    $B9     
        LDA    #$05    
-       STA    $80,X   
+       STA    enemy0,X   
 LF18E: LDY    $CA     
        LDA    $91     
        BNE    LF1C9   
        LDX    currentPlayer     
        LDA    #$31    
        STA    $8A     
-       LDA    $CF,X   
+       LDA    humanoidTrackerP1,X   
        ORA    LFF12,Y 
-       STA    $CF,X   
+       STA    humanoidTrackerP1,X   
        CMP    #$FF    
        BNE    LF1C9   
        STA    $CB     
        LDX    #$07    
-LF1A9: LDA    $80,X   
+LF1A9: LDA    enemy0,X   
        AND    #$0F    
        CMP    #$04    
        BNE    LF1B3   
-       INC    $80,X   
+       INC    enemy0,X   
 LF1B3: DEX            
        BPL    LF1A9   
        BMI    LF1C9   
@@ -443,7 +461,7 @@ LF2BB: LDA    $CD
        CMP    #$03    
        BNE    LF2E7   
        LDA    $CA     
-       CMP    $CE     
+       CMP    unknownTimer     
        BNE    LF2E7   
        LDA    playerY     
        SEC            
@@ -482,10 +500,10 @@ LF2FC: LDA    $8B
        BNE    LF321   
        STX    REFP0   
        LDA    $B4     
-       BNE    LF33B   
+       BNE    ReturnLF33B   
        LDA    playerScreenX     
        CMP    #$1F    
-       BCC    LF33B   
+       BCC    ReturnLF33B
        LDA    $A3     
        AND    #$01    
        BNE    LF31A   
@@ -495,23 +513,24 @@ LF31A: LDA    #$01
        STA    $94     
        RTS            
 
-LF321: LDY    #$FF    
-       STY    REFP0   
+LF321: SUBROUTINE
+       LDY    #$FF    
+       STY    REFP0 ;Reflect P0  
        LDA    $B4     
-       BNE    LF33B   
+       BNE    ReturnLF33B
        LDA    playerScreenX     
        CMP    #$82    
-       BCS    LF33B   
+       BCS    ReturnLF33B   
        LDA    $A3     
        AND    #$01    
        BNE    LF337   
        INC    playerScreenX     
 LF337: STY    $89     
        STY    $94     
-LF33B: RTS            
+ReturnLF33B: RTS            
 
 LF33C: LDA    $B4     
-       BNE    LF33B   
+       BNE    ReturnLF33B  
        LDA    $8B     
        STA    $95     
        LDA    $89     
@@ -620,10 +639,10 @@ LF3EA: LDA    $91
 LF3F6: LDA    SWCHB   
        ROR            
        BCS    LF40C   
-LF3FC: LDA    $9B     
+LF3FC: LDA    selectedVariation     
        BPL    LF404   
-       INC    $9B     
-       INC    $9B     
+       INC    selectedVariation     
+       INC    selectedVariation     
 LF404: JSR    LFD3B   
        JSR    LFD1C   
        BEQ    LF444   
@@ -633,19 +652,19 @@ LF40C: ROR
        STX    $E7     
        BNE    LF444   
 LF415: JSR    LFD17   
-       JSR    LFDE3   
+       JSR    InitializeLivesAndSmartBombs   
        DEC    $E7     
        BPL    LF444   
        LDA    #$2D    
        STA    $E7     
-       LDA    $9B     
+       LDA    selectedVariation     
        BPL    LF429   
-       INC    $9B     
-LF429: LDA    $9B     
+       INC    selectedVariation     
+LF429: LDA    selectedVariation     
        SED            
        CLC            
        ADC    #$01    
-       STA    $9B     
+       STA    selectedVariation     
        LDX    #$78    
        STX    $8D     
        LDX    #$00    
@@ -654,7 +673,7 @@ LF429: LDA    $9B
        CMP    #$21    
        BCC    LF443   
        LDA    #$01    
-       STA    $9B     
+       STA    selectedVariation     
 LF443: CLD            
 LF444: LDA    #$10    
        STA    NUSIZ0  
@@ -821,7 +840,7 @@ LF564: LDA    scoreDigit2
        AND    LFFD9,Y 
        CMP    LFFD5,Y 
        BNE    LF582   
-       INC    scoreBuffer     
+       INC    scoreBuffer ;100 points    
        LDA    scoreDigit2     
        AND    LFFDD,Y 
        STA    scoreDigit2     
@@ -859,7 +878,8 @@ LF5BD: LDA    scoreDigit1,X
        BPL    LF5BD   
        RTS            
 
-LF5C8: LDX    #$0A    
+LF5C8: SUBROUTINE
+       LDX    #$0A    
        STX    scoreDigit2     
        STX    scoreDigit1     
        LDY    #$04    
@@ -867,13 +887,13 @@ LF5D0: INX
        STX    scoreDigit1,Y   
        DEY            
        BPL    LF5D0   
-       LDA    $9B     
-       BMI    LF5FE   
+       LDA    selectedVariation     
+       BMI    LF5FE ;???   
        LDA    $C0     
        BEQ    LF5FE   
-       JSR    LFE09   
+       JSR    ClearScore   
        STA    scoreDigit2     
-       LDA    $9B     
+       LDA    selectedVariation     
        LDX    #$01    
        CMP    #$11    
        BCC    LF5EC   
@@ -881,7 +901,7 @@ LF5D0: INX
 LF5EC: STX    scoreDigit1     
        AND    #$0F    
        STA    scoreDigit5     
-       LDA    $9B     
+       LDA    selectedVariation     
        AND    #$F0    
        BEQ    LF5FE   
        LSR            
@@ -891,7 +911,8 @@ LF5EC: STX    scoreDigit1
        STA    scoreDigit6     
 LF5FE: RTS            
 
-LF5FF: LDA    playerScreenX     
+LF5FF: SUBROUTINE
+       LDA    playerScreenX     
        STA    $95     
        LDA    $B1     
        CMP    #$60    
@@ -935,7 +956,7 @@ LF644: STX    playerScreenX
        STA    $8F     
        LDA    #$52    
        STA    $B1     
-       LDA    $D2     
+       LDA    currentWave     
        CPX    #$4E    
        BEQ    LF665   
        LSR            
@@ -963,7 +984,7 @@ LF676: LDX    #$04
        STA    $A7     
        LDY    #$FF    
        LDA    $CA     
-       CMP    $CE     
+       CMP    unknownTimer     
        BNE    LF688   
        LDY    $AF     
 LF688: STY    $AB     
@@ -1041,7 +1062,7 @@ WaitForEndOfVblank:
        INC    $A3     
        LDA    $90     
        STA    COLUP1  
-       LDA    $D2     
+       LDA    currentWave     
        AND    #$03    
        TAX            
        LDA    $EB,X   
@@ -1079,7 +1100,7 @@ LF732: STX    ENAM1
        STY    PF2     
        LDY    #$0F    
        LDX    currentPlayer     
-       LDA    $CF,X   
+       LDA    humanoidTrackerP1,X   
        LDX    $E9     
        CMP    #$FF    
        BNE    LF755   
@@ -1266,10 +1287,10 @@ LF8AB: INC    $BB
        AND    #$07    
        STA    $BB     
        TAX            
-       JSR    LFCA0   
+       JSR    GetEnemyID   
        STA    $93     
        INY            
-       LDA    $80,X   
+       LDA    enemy0,X   
        AND    #$F0    
        BEQ    LF8C2   
        LDY    #$00    
@@ -1307,12 +1328,12 @@ LF8F0: LSR
        STA    $AA     
        CMP    $00CF,Y 
        BEQ    LF949   
-       INC    $CE     
-       LDA    $CE     
+       INC    unknownTimer     
+       LDA    unknownTimer     
        CMP    #$05    
        BCC    LF910   
        LDA    #$00    
-       STA    $CE     
+       STA    unknownTimer     
 LF910: TAX            
        LDA    $00CF,Y 
        AND    LFF12,X 
@@ -1330,7 +1351,7 @@ LF910: TAX
        LDA    $CD     
        BEQ    LF949   
        LDA    $CA     
-       CMP    $CE     
+       CMP    unknownTimer     
        BNE    LF949   
        LDA    $CD     
        BMI    LF949   
@@ -1350,7 +1371,7 @@ LF949: LDA    $A3
        AND    #$0F    
        BNE    LF968   
        LDA    #$FF    
-       STA    $CE     
+       STA    unknownTimer     
        LDA    playerY     
        LSR            
        LSR            
@@ -1411,7 +1432,7 @@ LF9B2: INC    $B7
        AND    #$07    
        STA    $B7     
        TAX            
-       LDA    $80,X   
+       LDA    enemy0,X   
        BMI    LF9D3   
        AND    #$0F    
        TAY            
@@ -1460,13 +1481,13 @@ LF9FB: JSR    LFDEE
        CMP    #$03    
        BNE    LFA24   
        LDA    #$25    
-       CMP    $D2     
+       CMP    currentWave     
        BNE    LFA24   
        CMP    playerY     
        BCC    LFA24   
        LDA    #$AE    
        STA    $B2     
-LFA24: LDA    $80,X   
+LFA24: LDA    enemy0,X   
        AND    #$10    
        BEQ    LFA4E   
        LDA    #$38    
@@ -1474,19 +1495,19 @@ LFA24: LDA    $80,X
        CPX    $B9     
        BNE    LFA34   
        STA    $B9     
-LFA34: JSR    LFCA0   
+LFA34: JSR    GetEnemyID   
        LDA    #$80    
-       STA    $80,X   
+       STA    enemy0,X   
        CPY    #$02    
        BNE    LFA4E   
        LDA    $E5     
        BNE    LFA4E   
        INY            
-       STY    $80,X   
+       STY    enemy0,X   
        STA    $B2     
-       LDA    $80     
+       LDA    enemy0     
        BPL    LFA4E   
-       STY    $80     
+       STY    enemy0     
 LFA4E: RTS            
 
 LFA4F: LDA    $91     
@@ -1498,22 +1519,24 @@ LFA4F: LDA    $91
        BNE    LFA4E   
        LDA    CXM0P   
        AND    #$40    
-       BEQ    LFA7E   
+       BEQ    LFA7E
+       ;If here, then M0 collided with P0   
        LDX    $92     
        CPX    #$FC    
        BNE    LFA7C   
-       STA    $B9     
+       STA    $B9 ;A is always $40 here   
        LDX    $CD     
        CPX    #$02    
        BNE    LFA7C   
        INC    $CD     
-       LDX    #$05    
+       LDX    #$05 ;Picking up a captured human   
        STX    scoreBuffer     
        JSR    LFD2F   
        LDA    #$00    
 LFA7C: STA    $93     
 LFA7E: LDA    CXPPMM  
-       BPL    LFA84   
+       BPL    LFA84
+       ;If here, then P0 collided with P1   
        STA    $93     
 LFA84: LDA    $93     
        BEQ    LFA90   
@@ -1539,15 +1562,15 @@ LFA9C: JSR    LFD34
        STA    $CB     
        JSR    LFCAC   
        LDX    currentPlayer     
-       DEC    $C2,X   
+       DEC    livesRemainingP1,X   
        BNE    LFABF   
        JSR    LFCEB   
-LFABF: LDA    $C2     
+LFABF: LDA    livesRemainingP1     
        BNE    LFADC   
-       LDA    $9B     
+       LDA    selectedVariation     
        CMP    #$11    
        BCC    LFAD9   
-       LDA    $C3     
+       LDA    livesRemainingP2     
        BNE    LFADC   
        LDA    $A3     
        AND    #$1F    
@@ -1563,7 +1586,7 @@ LFADD: LDX    $96
        LDA    $B2     
        CMP    #$38    
        BEQ    LFB36   
-       LDA    $80,X   
+       LDA    enemy0,X   
        BMI    LFAED   
        LDA    CXPPMM  
        BMI    LFB02   
@@ -1579,16 +1602,16 @@ LFAED: LDA    $E5
        STA    $E5     
        RTS            
 
-LFB02: JSR    LFCA0   
+LFB02: JSR    GetEnemyID   
        LDA    #$00    
        STA    $E6     
        LDA    LFEFA,Y 
        STA    $9A     
-       LDA    LFF00,Y 
-       STA    scoreBuffer     
-       LDA    $80,X   
+       LDA    LFF00,Y ;Enemy score table?
+       STA    scoreBuffer
+       LDA    enemy0,X   
        ORA    #$10    
-       STA    $80,X   
+       STA    enemy0,X   
        CPX    $B9     
        BNE    LFB36   
        LDA    $CD     
@@ -1724,24 +1747,27 @@ LFC07: STX    $AB
        STY    $A7     
        RTS            
 
-LFC0C: LDX    #$07    
-LFC0E: LDA    $80,X   
-       BPL    LFC42   
+LFC0C: SUBROUTINE ;End of wave related subroutine?
+       LDX    #$07    
+.EnemiesStillAliveLoop: 
+       LDA    enemy0,X   
+       BPL    .Return
        DEX            
-       BPL    LFC0E   
+       BPL    .EnemiesStillAliveLoop
+       ;If here, then all enemies in the wave have been defeated
        LDA    #$00    
        TAY            
        CLC            
        ADC    $9A     
-       ADC    scoreBuffer     
+       ADC    scoreBuffer ;???    
        ADC    $B4     
-       BNE    LFC42   
+       BNE    .Return   
        LDX    currentPlayer     
-       LDA    $CF,X   
+       LDA    humanoidTrackerP1,X   
        LDX    #$07    
 LFC27: ROR            
        BCS    LFC2B   
-       INY            
+       INY    ;Extra 100 points           
 LFC2B: DEX            
        BPL    LFC27   
        STY    scoreBuffer     
@@ -1750,11 +1776,12 @@ LFC2B: DEX
        STA    $D1     
        STA    $B9     
        LDA    $E5     
-       BEQ    LFC42   
+       BEQ    .Return   
        LDX    currentPlayer     
        DEC    $C4,X   
-       INC    $E5     
-LFC42: RTS            
+       INC    $E5 ;Wave counter?    
+.Return: 
+       RTS            
 
 LFC43: LDA    $D3     
        BEQ    LFC7A   
@@ -1763,7 +1790,7 @@ LFC43: LDA    $D3
        TAX            
        CPX    $B9     
        BEQ    LFC7A   
-       LDA    $80,X   
+       LDA    enemy0,X   
        BPL    LFC7A   
        LDY    currentPlayer     
        LDA    $00CF,Y 
@@ -1781,16 +1808,16 @@ LFC6B: JSR    LFCB5
        BCC    LFC76   
        CMP    #$A8    
        BCC    LFC7A   
-LFC76: STY    $80,X   
+LFC76: STY    enemy0,X   
        DEC    $D3     
 LFC7A: RTS            
 
-LFC7B: JSR    LFCA6   
+LFC7B: JSR    GetSelectedVariation   
        LDA    LFEC4,X 
        STA    $93     
        CPX    #$00    
        BEQ    LFC9F   
-       LDX    $D2     
+       LDX    currentWave     
        STY    $97     
        LDY    #$01    
        CPX    #$07    
@@ -1805,12 +1832,14 @@ LFC92: DEX
 LFC9D: LDY    $97     
 LFC9F: RTS            
 
-LFCA0: LDA    $80,X   
-       AND    #$0F    
+GetEnemyID: SUBROUTINE ;Returns the id of the Xth enemy in Y
+       LDA    enemy0,X   
+       AND    #$0F ;What else is stored in this data?   
        TAY            
        RTS            
 
-LFCA6: LDA    $9B     
+GetSelectedVariation: SUBROUTINE ;Returns the currently selected game variation in X, sans whether or not this variation is two player
+       LDA    selectedVariation    
        AND    #$0F    
        TAX            
        RTS            
@@ -1846,32 +1875,35 @@ LFCD7: LDX    $93
        ADC    #$18    
 LFCE2: RTS            
 
-LFCE3: LDA    $D1     
+LFCE3: SUBROUTINE
+       LDA    $D1     
        BEQ    LFCE2   
        LDA    #$00    
        STA    $D1     
-LFCEB: LDA    $9B     
-       CMP    #$11    
-       BCC    LFD09   
+LFCEB: LDA    selectedVariation     
+       CMP    #$11 ;Games $11 and higher are two player variations   
+       BCC    .SinglePlayerGame   
        LDA    currentPlayer     
        EOR    #$01    
        TAX            
-       LDA    $C2,X   
-       BEQ    LFD09   
+       LDA    livesRemainingP1,X   
+       BEQ    .SinglePlayerGame   
        STX    currentPlayer     
        CPX    #$01    
-       BNE    LFD09   
+       BNE    .SinglePlayerGame   
        SED            
-       LDA    $D2     
+       LDA    currentWave     
        SEC            
        SBC    #$01    
-       STA    $D2     
+       STA    currentWave     
        CLD            
-LFD09: JMP    LFD73   
-LFD0C: JSR    LFCA6   
-       LDA    LFECD,X 
-       STA    $CF     
-       STA    $D0     
+.SinglePlayerGame: 
+       JMP    LFD73   
+InitHumanoidsAndGetSelectedVariation: SUBROUTINE ;Sets the number of humanoids to start the game with, and returns the selected variation sans player count
+       JSR    GetSelectedVariation   
+       LDA    HumanoidsAtGameStart,X
+       STA    humanoidTrackerP1     
+       STA    humanoidTrackerP2     
        RTS            
 
 LFD17: LDA    #$FF    
@@ -1887,7 +1919,7 @@ LFD1C: LDA    #$78
 LFD25: STX    $93     
        LDX    currentPlayer     
        INC    $C4,X   
-       INC    $C2,X   
+       INC    livesRemainingP1,X   
        LDX    $93     
 LFD2F: LDA    #$1E    
        STA    $8A     
@@ -1906,14 +1938,14 @@ LFD3B: LDA    #$00
        STA    $9A     
        STA    scoreBuffer     
        STA    $B4     
-       STA    REFP0   
+       STA    REFP0 ;No reflection  
        LDA    #$96    
        STA    $CB     
-       JSR    LFDE3   
-       JSR    LFE09   
-       JSR    LFD0C   
-       LDA    LFEE8,X 
-       STA    $D2     
+       JSR    InitializeLivesAndSmartBombs   
+       JSR    ClearScore   
+       JSR    InitHumanoidsAndGetSelectedVariation   
+       LDA    StartingWaveByVariation,X 
+       STA    currentWave     
        LDX    #$03    
 LoadCityGraphicsLoop: 
        LDA    City1DefaultGraphics,X  ;Load starting values for city graphics
@@ -1938,29 +1970,29 @@ LFD73: LDA    random
        STA    $92     
        STA    $B9     
        STA    $CA     
-       LDA    $D2     
+       LDA    currentWave     
        AND    #$0F    
        BEQ    LFD99   
        CMP    #$05    
        BNE    LFD9C   
-LFD99: JSR    LFD0C   
+LFD99: JSR    InitHumanoidsAndGetSelectedVariation   
 LFD9C: SED            
-       LDA    $D2     
+       LDA    currentWave     
        CLC            
        ADC    #$01    
-       STA    $D2     
+       STA    currentWave     
        CLD            
        LDA    #$0F    
        STA    $D3     
        LDX    #$07    
 LFDAB: LDA    LFF18,X 
-       STA    $80,X   
+       STA    enemy0,X   
        LDY    currentPlayer     
        LDA    $00CF,Y 
        CMP    #$FF    
        BNE    LFDBD   
        LDA    #$05    
-       STA    $80,X   
+       STA    enemy0,X   
 LFDBD: DEX            
        BPL    LFDAB   
        JSR    LFDEE   
@@ -1981,29 +2013,33 @@ LFDC3: LDA    #$32
        STA    $E6     
        RTS            
 
-LFDE3: LDA    #$03    
-       STA    $C2     
-       STA    $C3     
-       STA    $C4     
-       STA    $C5     
+InitializeLivesAndSmartBombs: SUBROUTINE ;Sets both players lives and smart bombs remaining to 3
+       LDA    #$03    
+       STA    livesRemainingP1     
+       STA    livesRemainingP2     
+       STA    smartBombsRemainingP1     
+       STA    smartBombsRemainingP2
        RTS            
 
-LFDEE: LDA    #$10    
+LFDEE: SUBROUTINE
+       LDA    #$10    
        STA    $B1     
        LDA    $EA     
        STA    $8F     
        LDA    $B4     
-       BNE    LFE08   
+       BNE    .Return   
        LDA    $A3     
        AND    #$07    
-       BNE    LFE08   
+       BNE    .Return   
        LDA    #$60    
        STA    $B1     
        LDA    $EE     
        STA    $8F     
-LFE08: RTS            
+.Return:
+       RTS            
 
-LFE09: LDA    #$00    
+ClearScore: SUBROUTINE ;Sets score variables to starting configuration ----00 
+       LDA    #$00    
        STA    scoreDigit1     
        STA    scoreDigit2     
        LDA    #$AA    
@@ -2029,12 +2065,13 @@ ScreenWidthIndicatorGraphics: .byte $C0,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,
 LFEB5: .byte $FF,$07,$03,$01,$01
 LFEBA: .byte $3F,$46,$4D,$54,$5B,$62,$69,$70,$77,$7E
 LFEC4: .byte $0F,$07,$03,$07,$07,$03,$07,$07,$03
-LFECD: .byte $07,$07,$07,$FF,$07,$07,$FF,$07,$07,$FF,$07,$07,$07,$07,$07,$07
+HumanoidsAtGameStart: ;0 value is probably never used, variations 3, 6, and 9 are "mutant training missions", and so start with all humanoids captured
+       .byte $07,$07,$07,$FF,$07,$07,$FF,$07,$07,$FF,$07,$07,$07,$07,$07,$07
        .byte $07
 LFEDE: .byte $F0,$F0,$F1,$F3
 LFEE2: .byte $00,$FF,$FF,$FF
 LFEE6: .byte $40,$80
-LFEE8: .byte $00,$00,$00,$00,$02,$02,$02,$04,$04,$04
+StartingWaveByVariation: .byte $00,$00,$00,$00,$02,$02,$02,$04,$04,$04
 LFEF2: .byte $00,$28,$50,$78,$9B,$AF,$64,$5A
 LFEFA: .byte $05,$00,$00,$00,$05,$05
 LFF00: .byte $02,$02,$0A,$05,$01,$01
